@@ -1,0 +1,51 @@
+@startuml c4_container_rates_distribution
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Диаграмма контейнеров "Передача ставок в кол-центры"
+
+System_Boundary(Bank, "Банк «Стандарт»") {
+
+  System_Boundary(ABS_B, "АБС") {
+    Container(ABS_Client, "ABS Client", "Delphi", "Рабочее место бэк-офиса")
+    Container(ABS_API, "ABS API", "PL/SQL", "Интеграционные процедуры")
+    ContainerDb(ABS_DB, "ABS Database", "Oracle", "Основная база данных банка")
+    Container(ABS_Rates, "Rate Registry", "Oracle Schema", "Реестр депозитных ставок (источник истины)")
+  }
+  Rel(ABS_Client, ABS_DB, "Управляет ставками", "SQL")
+  Rel(ABS_API, ABS_Rates, "Читает/записывает ставки", "SQL")
+
+  System_Boundary(DAS_B, "DAS (расширенный)") {
+    Container(DAS_Core, "DAS Core", "Spring Boot", "Основной сервис заявок (из Task3)")
+    Container(DAS_RatesAPI, "Rates API", "Spring Boot", "NEW: Read-only API для кол-центра")
+    Container(DAS_Exporter, "Rates Exporter", "Spring Boot", "NEW: Формирование и отправка файлов")
+    Container(DAS_Scheduler, "Scheduler", "Spring Boot", "NEW: Расписание рассылок")
+    Container(DAS_Audit, "Audit & Monitoring", "Spring Boot", "NEW: Логирование и мониторинг")
+    ContainerDb(DAS_DB, "DAS Database", "MS SQL", "Кэш ставок + заявки + аудит")
+    Container(DAS_Crypto, "Crypto Module", "Java/BouncyCastle", "NEW: Шифрование файлов")
+  }
+  Rel(DAS_Core, DAS_DB, "Сохраняет заявки", "SQL")
+  Rel(DAS_RatesAPI, DAS_DB, "Читает кэш ставок", "SQL")
+  Rel(DAS_Exporter, DAS_DB, "Читает ставки для экспорта", "SQL")
+  Rel(DAS_Scheduler, DAS_Exporter, "Запускает по расписанию", "Internal API")
+  Rel(DAS_Exporter, DAS_Crypto, "Шифрует файлы", "Internal API")
+  Rel(DAS_Audit, DAS_DB, "Записывает логи рассылок", "SQL")
+
+  Container(CC, "Call Center System", "Spring Boot + PostgreSQL", "CRM с новой интеграцией")
+  Container(EmailGW, "Email Gateway", "Postfix/Exchange", "Почтовый шлюз с TLS")
+  Container(EXCEL, "Excel Files", "CSV/XLSX", "Файлы с расчётами ставок")
+
+  Rel(EXCEL, DAS_Core, "Импорт ставок", "CSV upload")
+  Rel(DAS_Core, ABS_API, "Синхронизация ставок", "PL/SQL calls")
+  Rel(ABS_API, DAS_RatesAPI, "Актуализация кэша", "Scheduled sync")
+  
+  Rel(CC, DAS_RatesAPI, "Получает актуальные ставки", "REST API + JWT")
+  
+  Rel(DAS_Exporter, EmailGW, "Отправляет зашифрованные файлы", "SMTP AUTH")
+  Rel(DAS_Audit, DAS_Exporter, "Мониторит отправку", "Events")
+}
+
+System_Ext(PCC, "Партнёрский кол-центр", "Внешняя система")
+Rel(EmailGW, PCC, "Доставляет файлы со ставками", "SMTP/TLS + PGP")
+
+SHOW_LEGEND()
+@enduml

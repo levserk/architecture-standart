@@ -1,0 +1,37 @@
+@startuml c4_context_rates_distribution
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Диаграмма контекста "Передача ставок в кол-центры"
+
+Person(CallCenterOp, "Оператор кол-центра", "Консультирует клиентов по депозитным ставкам")
+Person(PartnerOp, "Оператор партнёрского кол-центра", "Консультирует клиентов партнёра по ставкам")
+Person(BackOffice, "Менеджер бэк-офиса", "Рассчитывает ставки в Excel")
+Person(ITAdmin, "Администратор ИТ", "Настраивает расписание и мониторинг рассылок")
+
+System_Boundary(Bank, "Банк «Стандарт»") {
+  System(ABS, "АБС", "Хранит реестр депозитных ставок")
+  System(DAS, "Deposit Application Service", "Сервис с новыми модулями Rates API и Rates Exporter")
+  System(CC, "Система кол-центра", "CRM для операторов с новым доступом к ставкам")
+  System(EmailGW, "Почтовый шлюз", "Отправка зашифрованных файлов")
+  System(EXCEL, "Excel (ставки)", "Расчёт депозитных ставок")
+}
+
+System_Ext(PCC, "Партнёрский кол-центр", "Внешняя система партнёра")
+System_Ext(EmailSys, "Email система партнёра", "Приём зашифрованных файлов")
+
+Rel(BackOffice, EXCEL, "Рассчитывает ставки", "Ручной расчёт")
+Rel(EXCEL, DAS, "Импортирует ставки", "CSV файлы")
+Rel(DAS, ABS, "Синхронизирует ставки", "PL/SQL API")
+
+Rel(CallCenterOp, CC, "Ищет актуальные ставки для консультации", "Web UI")
+Rel(CC, DAS, "Получает актуальные ставки", "Rates API / REST")
+
+Rel(DAS, EmailGW, "Отправляет файлы со ставками", "SMTP + шифрование")
+Rel(EmailGW, EmailSys, "Доставляет зашифрованные файлы", "SMTP/TLS")
+Rel(PartnerOp, PCC, "Консультирует по ставкам из файла", "Web UI")
+Rel(PCC, EmailSys, "Импортирует ставки из файла", "Email integration")
+
+Rel(ITAdmin, DAS, "Настраивает расписание и мониторинг", "Admin UI")
+
+SHOW_LEGEND()
+@enduml
